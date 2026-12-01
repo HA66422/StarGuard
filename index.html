@@ -1,0 +1,245 @@
+?<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>极速环道 · APEX CIRCUIT</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --accent: #ff9a2e;
+    --accent2: #ffd24a;
+    --panel: rgba(10, 15, 24, 0.62);
+    --stroke: rgba(255, 255, 255, 0.14);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0e15; }
+  body {
+    font-family: "Microsoft YaHei", "PingFang SC", "Segoe UI", system-ui, sans-serif;
+    color: #eef2f8; user-select: none; -webkit-user-select: none;
+  }
+  #c { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; transition: opacity .35s; }
+  #hud.on { opacity: 1; }
+
+  .panel {
+    background: var(--panel); border: 1px solid var(--stroke); border-radius: 14px;
+    backdrop-filter: blur(6px); box-shadow: 0 6px 22px rgba(0, 0, 0, .35);
+  }
+
+  /* 左上：圈数 / 名次 */
+  #hudLeft { position: absolute; left: 22px; top: 20px; display: flex; gap: 10px; }
+  #hudLeft .panel { padding: 10px 16px; min-width: 104px; }
+  .lbl { display: block; font-size: 11px; letter-spacing: .18em; color: #9fb0c6; margin-bottom: 2px; }
+  .big { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; line-height: 1.1; }
+
+  /* 顶部计时 */
+  #hudTop { position: absolute; left: 50%; top: 16px; transform: translateX(-50%); text-align: center; }
+  #lapTime {
+    font-size: 40px; font-weight: 800; font-variant-numeric: tabular-nums; letter-spacing: .02em;
+    text-shadow: 0 3px 14px rgba(0, 0, 0, .6); line-height: 1;
+  }
+  #bestTime { margin-top: 4px; font-size: 13px; color: #b9c8da; font-variant-numeric: tabular-nums; }
+  #delta { font-size: 17px; font-weight: 700; margin-top: 2px; height: 22px; font-variant-numeric: tabular-nums; }
+  .neg { color: #4ee08a; } .pos { color: #ff6a5a; }
+
+  /* 右下：速度表 */
+  #speedo { position: absolute; right: 24px; bottom: 24px; text-align: right; }
+  #spd { font-size: 74px; font-weight: 800; line-height: .9; font-variant-numeric: tabular-nums;
+         text-shadow: 0 4px 18px rgba(0, 0, 0, .55); }
+  #spd small { font-size: 20px; font-weight: 600; color: #b7c6d8; margin-left: 6px; }
+  #gearRow { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-top: 4px; }
+  #gear { font-size: 20px; font-weight: 800; color: var(--accent2); width: 26px; }
+  #nitroWrap { width: 180px; height: 8px; border-radius: 5px; background: rgba(255,255,255,.16); overflow: hidden; }
+  #nitroBar { height: 100%; width: 0%; background: linear-gradient(90deg, #2ea8ff, #8be0ff); transition: width .08s linear; }
+  #nitroBar.hot { background: linear-gradient(90deg, #ff9a2e, #ffd24a); }
+
+  /* 左下：小地图 */
+  #map { position: absolute; left: 20px; bottom: 20px; width: 190px; height: 190px; opacity: .92; }
+
+  /* 中央提示 */
+  #msg {
+    position: absolute; left: 50%; top: 44%; transform: translate(-50%, -50%);
+    font-size: 92px; font-weight: 900; letter-spacing: .04em; color: #fff;
+    text-shadow: 0 8px 40px rgba(0, 0, 0, .7), 0 0 60px rgba(255, 170, 40, .35);
+    opacity: 0; transition: opacity .16s, transform .16s;
+  }
+  #msg.show { opacity: 1; }
+  #toast {
+    position: absolute; left: 50%; top: 22%; transform: translateX(-50%);
+    padding: 10px 22px; border-radius: 12px; font-size: 22px; font-weight: 700;
+    background: rgba(255, 154, 46, .16); border: 1px solid rgba(255, 178, 80, .5);
+    color: #ffdc9e; opacity: 0; transition: opacity .3s;
+  }
+  #toast.show { opacity: 1; }
+
+  /* 覆盖层 */
+  .overlay {
+    position: fixed; inset: 0; display: none; place-items: center; z-index: 10;
+    background: radial-gradient(ellipse at 50% 40%, rgba(12, 20, 34, .82), rgba(4, 7, 12, .95));
+    backdrop-filter: blur(3px);
+  }
+  .overlay.on { display: grid; }
+  .card { width: min(760px, 92vw); padding: 34px 40px; text-align: center; }
+  .title {
+    font-size: 64px; font-weight: 900; letter-spacing: .06em; line-height: 1;
+    background: linear-gradient(180deg, #fff, #ffc45c 70%, #ff8a2a);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 8px 22px rgba(255, 140, 40, .28));
+  }
+  .sub { margin-top: 8px; font-size: 15px; letter-spacing: .34em; color: #8fa6c2; }
+  .keys { margin: 26px auto 8px; display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px 26px; text-align: left; max-width: 620px; }
+  .key { display: flex; align-items: center; gap: 10px; font-size: 14px; color: #c8d6e8; }
+  kbd {
+    display: inline-block; min-width: 30px; padding: 4px 8px; text-align: center;
+    border-radius: 7px; background: rgba(255,255,255,.10); border: 1px solid rgba(255,255,255,.22);
+    border-bottom-width: 2px; font-family: inherit; font-size: 12px; font-weight: 700; color: #fff;
+  }
+  .go { margin-top: 26px; font-size: 19px; font-weight: 800; color: var(--accent2); animation: pulse 1.6s infinite; }
+  @keyframes pulse { 0%,100% { opacity: .55 } 50% { opacity: 1 } }
+  .records { margin-top: 18px; font-size: 13px; color: #93a7bf; line-height: 1.9; }
+  .records b { color: #ffd88a; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: 15px; margin-top: 14px; }
+  th, td { padding: 9px 8px; text-align: left; border-bottom: 1px solid rgba(255,255,255,.08); }
+  th { font-size: 12px; letter-spacing: .12em; color: #8fa6c2; font-weight: 600; }
+  td.num { font-variant-numeric: tabular-nums; text-align: right; }
+  tr.me td { color: #ffd88a; font-weight: 700; }
+  .hint { margin-top: 22px; font-size: 13px; color: #7f93ac; }
+  /* ---- 主菜单：左侧面板 + 右侧车辆展示 ---- */
+  #menu {
+    place-items: center start; padding-left: 5vw;
+    background: linear-gradient(90deg,
+      rgba(5, 9, 15, .95) 0%, rgba(5, 9, 15, .90) 34%,
+      rgba(5, 9, 15, .55) 56%, rgba(5, 9, 15, .10) 76%, rgba(5, 9, 15, 0) 92%);
+    backdrop-filter: none;
+  }
+  #menuCard {
+    width: min(560px, 54vw); padding: 0; text-align: left; max-height: 96vh; overflow: auto;
+    background: none; border: 0; box-shadow: none; backdrop-filter: none;
+  }
+  #menuCard .title { font-size: 44px; }
+  #menuCard .sub { margin-top: 5px; font-size: 12px; letter-spacing: .30em; }
+  #menuCard .keys { margin: 14px auto 2px; gap: 8px 22px; }
+  #menuCard .records { margin-top: 10px; font-size: 12px; line-height: 1.7; }
+  #menuCard .go { margin-top: 12px; font-size: 18px; }
+  #menuCard .ver { margin-top: 14px; font-size: 11px; letter-spacing: .18em; color: #5d7694; }
+
+  .sect { margin-top: 14px; font-size: 12px; letter-spacing: .22em; color: #8fa6c2; }
+  .sect b { color: var(--accent); font-weight: 700; }
+  .pick { margin-top: 7px; display: flex; flex-direction: column; gap: 6px; }
+  .carcard {
+    padding: 7px 12px 8px; border-radius: 11px; cursor: pointer;
+    background: rgba(255, 255, 255, .045); border: 1px solid rgba(255, 255, 255, .10);
+    transition: background .14s, border-color .14s, transform .14s;
+  }
+  .carcard:hover { background: rgba(255, 255, 255, .085); }
+  .carcard.on {
+    background: rgba(255, 154, 46, .14); border-color: rgba(255, 178, 80, .72);
+    box-shadow: 0 0 0 1px rgba(255, 178, 80, .28), 0 6px 20px rgba(255, 120, 20, .18);
+    transform: translateX(4px);
+  }
+  .cc-top { display: flex; align-items: baseline; gap: 9px; }
+  .cc-idx { font-size: 11px; font-weight: 700; color: #7f93ac; }
+  .cc-name { font-size: 16px; font-weight: 800; letter-spacing: .02em; }
+  .carcard.on .cc-name { color: #ffd88a; }
+  .cc-tag {
+    font-size: 11px; padding: 1px 7px; border-radius: 20px; color: #cfe0f2;
+    background: rgba(255, 255, 255, .10); border: 1px solid rgba(255, 255, 255, .14);
+  }
+  .cc-desc { margin-top: 3px; font-size: 12px; color: #a9bacd; }
+  .cc-bars { display: flex; gap: 12px; margin-top: 6px; }
+  .cc-b { flex: 1; }
+  .cc-b span { display: block; font-size: 10px; color: #7f93ac; margin-bottom: 3px; letter-spacing: .1em; }
+  .cc-b i { display: block; height: 4px; border-radius: 3px; background: rgba(255, 255, 255, .12); overflow: hidden; }
+  .cc-b i b { display: block; height: 100%; background: linear-gradient(90deg, #ff9a2e, #ffd24a); }
+  .carcard.on .cc-b i b { background: linear-gradient(90deg, #ffb347, #fff1c2); }
+  #loading { position: fixed; inset: 0; display: grid; place-items: center; background: #080c13; z-index: 20; }
+  #loading .bar { width: 300px; height: 4px; background: rgba(255,255,255,.12); border-radius: 3px; overflow: hidden; margin-top: 18px; }
+  #loading .bar i { display: block; height: 100%; width: 0%; background: linear-gradient(90deg, #ff9a2e, #ffd24a); transition: width .2s; }
+  #loading .txt { font-size: 14px; color: #8fa6c2; letter-spacing: .2em; }
+  .brand { font-size: 30px; font-weight: 900; letter-spacing: .1em; color: #ffb347; }
+  .err { color: #ff7a6a; font-size: 14px; max-width: 600px; line-height: 1.7; }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="hudLeft">
+    <div class="panel"><span class="lbl">圈数</span><span class="big" id="lap">1/3</span></div>
+    <div class="panel"><span class="lbl">名次</span><span class="big" id="pos">4/4</span></div>
+  </div>
+  <div id="hudTop">
+    <div id="lapTime">0:00.000</div>
+    <div id="bestTime">最快圈 --:--.---</div>
+    <div id="delta"></div>
+  </div>
+  <div id="speedo">
+    <div id="spd">0<small>km/h</small></div>
+    <div id="gearRow"><span id="gear">N</span><div id="nitroWrap"><div id="nitroBar"></div></div></div>
+  </div>
+  <canvas id="map" width="190" height="190"></canvas>
+  <div id="toast"></div>
+  <div id="msg"></div>
+</div>
+
+<div class="overlay on" id="menu">
+  <div class="card" id="menuCard">
+    <div class="title">极速环道</div>
+    <div class="sub">A P E X &nbsp; C I R C U I T</div>
+    <div class="sect">选择战车 &nbsp;·&nbsp; <b id="pickHint">← →</b> 或点击切换</div>
+    <div class="pick" id="pickList"></div>
+    <div class="keys">
+      <div class="key"><kbd>W</kbd><kbd>↑</kbd> 加速</div>
+      <div class="key"><kbd>S</kbd><kbd>↓</kbd> 刹车 / 倒车</div>
+      <div class="key"><kbd>A</kbd><kbd>D</kbd> 左右转向</div>
+      <div class="key"><kbd>Space</kbd> 手刹漂移</div>
+      <div class="key"><kbd>Shift</kbd> 氮气加速</div>
+      <div class="key"><kbd>C</kbd> 切换视角 &nbsp;<kbd>Esc</kbd> 暂停</div>
+    </div>
+    <div class="records" id="menuRecords"></div>
+    <div class="go">按 <kbd style="font-size:16px">Enter</kbd> 开始比赛 · 3 圈</div>
+    <div class="ver" id="verLine">APEX CIRCUIT · v1.6</div>
+  </div>
+</div>
+
+<div class="overlay" id="pause">
+  <div class="card">
+    <div class="title" style="font-size:42px">已暂停</div>
+    <div class="hint">按 Esc 继续 · 按 R 重新开始</div>
+  </div>
+</div>
+
+<div class="overlay" id="result">
+  <div class="card">
+    <div class="title" style="font-size:44px" id="resTitle">比赛结束</div>
+    <table id="resTable"></table>
+    <div class="records" id="resRecords"></div>
+    <div class="go">按 <kbd style="font-size:15px">Enter</kbd> 再来一局</div>
+  </div>
+</div>
+
+<div id="loading">
+  <div style="text-align:center">
+    <div class="brand">极速环道</div>
+    <div class="txt" id="loadTxt" style="margin-top:12px">正在生成赛道…</div>
+    <div class="bar"><i id="loadBar"></i></div>
+    <div class="err" id="loadErr" style="margin:18px auto 0"></div>
+  </div>
+</div>
+
+<script src="js/util.js"></script>
+<script src="js/gl.js"></script>
+<script src="js/build.js"></script>
+<script src="js/track.js"></script>
+<script src="js/world.js"></script>
+<script src="js/car.js"></script>
+<script src="js/glb.js"></script>
+<script src="js/carmodels.js"></script>
+<script src="js/physics.js"></script>
+<script src="js/ai.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/ghost.js"></script>
+<script src="js/main.js"></script>
+</body>
+</html>
+

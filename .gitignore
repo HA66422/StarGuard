@@ -1,0 +1,57 @@
+# ============================================================
+#  极速环道 / APEX CIRCUIT —— .gitignore
+#  原则：提交「人能读、手能改的源」，不提交「一条命令就能重新生成的产物」
+# ============================================================
+
+# ---------- 工具产物：截图 / 预览 / 扫描输出 / 临时 dump ----------
+tools/**/*.png
+tools/**/*.jpg
+tools/**/*.jpeg
+tools/**/*.webp
+tools/**/*.obj
+tools/**/*.npy
+tools/**/*.html
+tools/**/*.txt
+tools/**/*.json
+tools/blender/_test/
+tools/blender/preview/
+
+# ---------- 第三方素材逆向产物（有版权，禁止入库） ----------
+tools/starguard_extract/
+
+# ---------- 与赛车无关的一次性逆向脚本（属另一个项目，别让队友困惑） ----------
+tools/max_*.py
+tools/pck_*.py
+tools/pe_info.py
+tools/exe_markers.py
+tools/hdr_preview.py
+
+# ---------- 由 make_icon.py 生成的图标预览 ----------
+launcher/icon_preview.png
+
+# ---------- 运行产物 / 日志 ----------
+launcher.log
+*.log
+*.tmp
+*.bak
+
+# ---------- Python ----------
+__pycache__/
+*.py[cod]
+.venv/
+
+# ---------- Node（本项目零依赖，仅作防御） ----------
+node_modules/
+npm-debug.log*
+
+# ---------- 编辑器 / 系统 ----------
+.vscode/
+.idea/
+*.swp
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# ---------- Godot（若日后把工程源码也放进本仓库） ----------
+.godot/
+export_presets.cfg.bak
